@@ -35,8 +35,8 @@ namespace exec_path_args::os_wrapper {
 namespace {
 
 std::string space_to_newline(std::string str) {
-  std::transform(str.begin(), str.end(), str.begin(),
-                 [](char c) { return c == ' ' ? '\n' : c; });
+  std::transform(str.cbegin(), str.cend(), str.begin(),
+                 [](char const c) { return c == ' ' ? '\n' : c; });
   return str;
 }
 
@@ -51,8 +51,10 @@ TEST_CASE("exec_path_args") {
     };
 
     SUBCASE("happy path - nonblocking") {
-      exec_path_args cmd{
-          shell_cmd("printf \"Hello stdout!\"; printf \"Hello stderr!\" 1>&2")};
+      exec_path_args cmd{shell_cmd(R"(export TEXT='Hello'
+printf '%s stdout!' "${TEXT}"
+printf '%s stderr!' "${Text:-Hello}" 1>&2
+)")};
 
       {
         exec_path_args::states state;
@@ -105,8 +107,9 @@ TEST_CASE("exec_path_args") {
     }
 
     SUBCASE("happy path - blocking") {
-      exec_path_args cmd{
-          shell_cmd("printf \"Hello stdout!\"; printf \"Hello stderr!\" 1>&2")};
+      exec_path_args cmd{shell_cmd(R"(printf "Hello stdout!"
+printf "Hello stderr!" 1>&2
+)")};
 
       {
         exec_path_args::state prev_state;
@@ -140,7 +143,7 @@ TEST_CASE("exec_path_args") {
 
     SUBCASE("not waiting for it") {
       // in `shell`, `sleep` accepts seconds
-      exec_path_args cmd{shell_cmd("sleep 1; printf \"Done!\"")};
+      exec_path_args cmd{shell_cmd("sleep 1; printf 'Done!'")};
 
       {
         exec_path_args::states state;
@@ -173,7 +176,7 @@ TEST_CASE("exec_path_args") {
 
     SUBCASE("various operations") {
       SUBCASE("move opearations") {
-        std::optional<exec_path_args> cmd{shell_cmd("echo Hello")};
+        std::optional<exec_path_args> cmd{shell_cmd("printf 'Hello'")};
         REQUIRE_FALSE(cmd->manages_process());
 
         SUBCASE("not spawned yet") {
@@ -217,7 +220,7 @@ TEST_CASE("exec_path_args") {
             REQUIRE_EQ(prev_state, exec_path_args::state::running);
           }
 
-          REQUIRE_EQ(cmd2.read_stdout(true), "Hello\n");
+          REQUIRE_EQ(cmd2.read_stdout(true), "Hello");
           REQUIRE_EQ(cmd2.read_stderr(true), "");
           REQUIRE_EQ(cmd2.get_return_code(), EXIT_SUCCESS);
           REQUIRE_LT(0.0, cmd2.time_running_ms());
@@ -239,7 +242,7 @@ TEST_CASE("exec_path_args") {
           REQUIRE(cmd2.manages_process());
           REQUIRE_FALSE(cmd->manages_process());
 
-          REQUIRE_EQ(cmd2.read_stdout(true), "Hello\n");
+          REQUIRE_EQ(cmd2.read_stdout(true), "Hello");
           REQUIRE_EQ(cmd2.read_stderr(true), "");
           REQUIRE_EQ(cmd2.get_return_code(), EXIT_SUCCESS);
           REQUIRE_LT(0.0, cmd2.time_running_ms());
@@ -315,8 +318,8 @@ TEST_CASE("exec_path_args") {
       }
 
       SUBCASE("swap") {
-        exec_path_args cmd1{shell_cmd("echo cmd1; exit 1")};
-        exec_path_args cmd2{shell_cmd("echo cmd2; exit 2")};
+        exec_path_args cmd1{shell_cmd("printf 'cmd1'; exit 1")};
+        exec_path_args cmd2{shell_cmd("printf 'cmd2'; exit 2")};
 
         {
           exec_path_args::state prev_state;
@@ -332,11 +335,11 @@ TEST_CASE("exec_path_args") {
 
         swap(cmd1, cmd2);
 
-        REQUIRE_EQ(cmd1.read_stdout(true), "cmd2\n");
+        REQUIRE_EQ(cmd1.read_stdout(true), "cmd2");
         REQUIRE_EQ(cmd1.get_return_code(), 2);
         REQUIRE_LT(0.0, cmd1.time_running_ms());
 
-        REQUIRE_EQ(cmd2.read_stdout(true), "cmd1\n");
+        REQUIRE_EQ(cmd2.read_stdout(true), "cmd1");
         REQUIRE_EQ(cmd2.get_return_code(), 1);
         REQUIRE_LT(0.0, cmd2.time_running_ms());
       }
@@ -542,7 +545,7 @@ TEST_CASE("exec_path_args") {
           REQUIRE(cmd.manages_process());
         }
 
-        auto const text{"Hello! "}; // see the ' ' at the end
+        auto const text{"Hello! "}; // mind the ' ' at the end
         REQUIRE_NOTHROW(cmd.send_to_stdin(text));
 
         // close it

@@ -43,8 +43,7 @@ private:
   sema_wrap &operator=(sema_wrap const &) = delete;
 
   void *sem;
-  std::string name;
-  bool owns; // responsible for cleanup
+  std::string name; // != "" ==> sem is owned by this
 };
 
 } // namespace detail
@@ -53,7 +52,7 @@ private:
 // see its intended usage & limitations in `sema_wrap` above, or in the
 // implementation itself
 struct ips {
-  // Both processes must use the same name to connect to each other
+  // Both processes must use the same name (!= "") to connect to each other
   explicit ips(std::string const &aName, bool const create);
   ~ips() noexcept = default;
 

@@ -32,14 +32,15 @@
 namespace detail {
 
 sema_wrap::sema_wrap(std::string const &aName, bool const create)
-    : name(create ? aName : ""), owns(create) {
-  if (create) {
+    : name{create ? aName : ""} {
+  if (!name.empty()) {
     // Remove any stale semaphore with this name
     sem_unlink(name.c_str());
 
-    sem = sem_open(name.c_str(), O_CREAT | O_EXCL, S_IRUSR | S_IWUSR,
-                   0 // initial value
-    );
+    static auto constexpr oflags{O_CREAT | O_EXCL};
+    static auto constexpr mode{S_IRUSR | S_IWUSR};
+    static auto constexpr init_val{0};
+    sem = sem_open(name.c_str(), oflags, mode, init_val);
   } else {
     // Open existing semaphore created by the other process
     sem = sem_open(aName.c_str(), 0);
@@ -52,7 +53,7 @@ sema_wrap::sema_wrap(std::string const &aName, bool const create)
 
 sema_wrap::~sema_wrap() noexcept {
   sem_close(MY_SEM);
-  if (owns) {
+  if (!name.empty()) {
     sem_unlink(name.c_str());
   }
 }

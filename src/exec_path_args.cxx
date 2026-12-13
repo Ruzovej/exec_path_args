@@ -346,7 +346,7 @@ void exec_path_args::exec_in_child(char *args[]) {
     EXEC_PATH_ARGS_SYSCALL_HELPER(dup2(stderr_pipe.get_in(), STDERR_FILENO));
 
     // Execute the command
-    EXEC_PATH_ARGS_SYSCALL_HELPER(execv(args[0], args));
+    EXEC_PATH_ARGS_SYSCALL_HELPER(execvp(args[0], args));
   } catch (std::exception const &e) {
     // TODO is it safe to use `std::cerr` here (e.g. after `fork`, etc.)?
     std::cerr << "child process failed - caught exception: " << e.what()

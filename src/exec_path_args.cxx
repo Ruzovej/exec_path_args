@@ -76,6 +76,13 @@ void swap(exec_path_args &lhs, exec_path_args &rhs) noexcept {
   swap(lhs.stderr_consumed_bytes, rhs.stderr_consumed_bytes);
 }
 
+exec_path_args::exec_path_args(std::string &&aPath,
+                               std::vector<std::string> &&aArgs) noexcept
+    : path{std::move(aPath)}, args{std::move(aArgs)}, current_state{
+                                                          state::ready} {
+  // force 2 lines
+}
+
 exec_path_args::exec_path_args(exec_path_args &&rhs) noexcept
     : path{std::move(rhs.path)}, args{std::move(rhs.args)},
       time_spawned_ns{rhs.time_spawned_ns},

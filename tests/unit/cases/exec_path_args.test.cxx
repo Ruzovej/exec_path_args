@@ -42,8 +42,9 @@ std::string space_to_newline(std::string str) {
 
 TEST_CASE("exec_path_args") {
   SUBCASE("simple shell command") {
-    static auto constexpr shell_cmd = [](std::string &&cmd_str) {
-      exec_path_args cmd{"/usr/bin/env", {"sh", "-c", std::move(cmd_str)}};
+    static auto constexpr shell_cmd = [](auto &&cmd_str) {
+      exec_path_args cmd{"/usr/bin/env", "sh", "-c",
+                         std::forward<decltype(cmd_str)>(cmd_str)};
 
       REQUIRE_FALSE(cmd.manages_process());
       REQUIRE_FALSE(cmd.is_finished());
@@ -51,7 +52,7 @@ TEST_CASE("exec_path_args") {
     };
 
     SUBCASE("happy path - nonblocking") {
-      exec_path_args cmd{shell_cmd(R"(export TEXT='Hello'
+      auto cmd{shell_cmd(R"(export TEXT='Hello'
 printf '%s stdout!' "${TEXT}"
 printf '%s stderr!' "${Text:-Hello}" 1>&2
 )")};
@@ -107,7 +108,7 @@ printf '%s stderr!' "${Text:-Hello}" 1>&2
     }
 
     SUBCASE("happy path - blocking") {
-      exec_path_args cmd{shell_cmd(R"(printf "Hello stdout!"
+      auto cmd{shell_cmd(R"(printf "Hello stdout!"
 printf "Hello stderr!" 1>&2
 )")};
 
@@ -126,7 +127,7 @@ printf "Hello stderr!" 1>&2
 
     SUBCASE("non-zero return code") {
       static auto constexpr expected_val{42};
-      exec_path_args cmd{shell_cmd("exit " + std::to_string(expected_val))};
+      auto cmd{shell_cmd("exit " + std::to_string(expected_val))};
 
       {
         exec_path_args::state prev_state;
@@ -143,7 +144,7 @@ printf "Hello stderr!" 1>&2
 
     SUBCASE("not waiting for it") {
       // in `shell`, `sleep` accepts seconds
-      exec_path_args cmd{shell_cmd("sleep 1; printf 'Done!'")};
+      auto cmd{shell_cmd("sleep 1; printf 'Done!'")};
 
       {
         exec_path_args::states state;
@@ -355,7 +356,7 @@ printf "Hello stderr!" 1>&2
 
     auto const some_cli_app = [&](auto &&...args) {
       exec_path_args cmd{some_cli_app_path.string(),
-                         {std::forward<decltype(args)>(args)...}};
+                         std::forward<decltype(args)>(args)...};
 
       REQUIRE_FALSE(cmd.manages_process());
       REQUIRE_FALSE(cmd.is_finished());
@@ -365,7 +366,7 @@ printf "Hello stderr!" 1>&2
     SUBCASE("basic functionality, without synchronization") {
       SUBCASE("exit") {
         auto const exit_code{"11"};
-        exec_path_args cmd{some_cli_app("--exit", exit_code)};
+        auto cmd{some_cli_app("--exit", exit_code)};
 
         {
           exec_path_args::state prev_state;
@@ -382,10 +383,10 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("exit is always last action") {
         auto const exit_code{"12"};
-        exec_path_args cmd{some_cli_app("--exit", exit_code,            // ...
-                                        "--stdout", "won't be printed", // ...
-                                        "--notify-and-wait"             // ...
-                                        )};
+        auto cmd{some_cli_app("--exit", exit_code,            // ...
+                              "--stdout", "won't be printed", // ...
+                              "--notify-and-wait"             // ...
+                              )};
 
         {
           exec_path_args::state prev_state;
@@ -401,7 +402,7 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("sleep") {
-        exec_path_args cmd{some_cli_app("--sleep", "1")};
+        auto cmd{some_cli_app("--sleep", "1")};
 
         {
           exec_path_args::state prev_state;
@@ -418,7 +419,7 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("stdout") {
         auto const text{"Hello!"};
-        exec_path_args cmd{some_cli_app("--stdout", text)};
+        auto cmd{some_cli_app("--stdout", text)};
 
         {
           exec_path_args::state prev_state;
@@ -440,9 +441,9 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("sleep interupted") {
-        exec_path_args cmd{some_cli_app("--sleep", "1000",             // ...
-                                        "--stdout", "won't be printed" // ...
-                                        )};
+        auto cmd{some_cli_app("--sleep", "1000",             // ...
+                              "--stdout", "won't be printed" // ...
+                              )};
 
         {
           exec_path_args::states state;
@@ -469,7 +470,7 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("stderr") {
         auto const text{"Hello!"};
-        exec_path_args cmd{some_cli_app("--stderr", text)};
+        auto cmd{some_cli_app("--stderr", text)};
 
         {
           exec_path_args::state prev_state;
@@ -492,7 +493,7 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("invalid argument") {
         auto const exit_code{"13"};
-        exec_path_args cmd{some_cli_app("--exit", exit_code, "--invalid")};
+        auto cmd{some_cli_app("--exit", exit_code, "--invalid")};
 
         {
           exec_path_args::state prev_state;
@@ -512,7 +513,7 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("stdout & stderr") {
         auto const text{"Hello!"};
-        exec_path_args cmd{some_cli_app("--stdout", text, "--stderr", text)};
+        auto cmd{some_cli_app("--stdout", text, "--stderr", text)};
 
         {
           exec_path_args::state prev_state;
@@ -535,7 +536,7 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("echo 1") {
-        exec_path_args cmd{some_cli_app("--echo", "1")};
+        auto cmd{some_cli_app("--echo", "1")};
 
         {
           exec_path_args::states state;
@@ -567,7 +568,7 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("echo 2") {
-        exec_path_args cmd{some_cli_app("--echo", "1")};
+        auto cmd{some_cli_app("--echo", "1")};
 
         {
           exec_path_args::states state;
@@ -596,12 +597,12 @@ printf "Hello stderr!" 1>&2
       SUBCASE("handled exception") {
         auto const exit_code{"14"};
         auto const exception_text{"handled"};
-        exec_path_args cmd{some_cli_app("--handled-exception",
-                                        exception_text, // ...
-                                                        // won't be reached:
-                                        "--exit", exit_code,           // ...
-                                        "--stdout", "won't be printed" // ...
-                                        )};
+        auto cmd{some_cli_app("--handled-exception",
+                              exception_text,      // ...
+                                                   // won't be reached:
+                              "--exit", exit_code, // ...
+                              "--stdout", "won't be printed" // ...
+                              )};
 
         {
           exec_path_args::state prev_state;
@@ -621,14 +622,14 @@ printf "Hello stderr!" 1>&2
       SUBCASE("unhandled exception") {
         auto const exit_code{"15"};
         auto const exception_text{"unhandled"};
-        exec_path_args cmd{some_cli_app("--unhandled-exception",
-                                        exception_text, // ...
-                                                        // won't be reached:
-                                        "--handled-exception",
-                                        exception_text,                // ...
-                                        "--exit", exit_code,           // ...
-                                        "--stdout", "won't be printed" // ...
-                                        )};
+        auto cmd{some_cli_app("--unhandled-exception",
+                              exception_text, // ...
+                                              // won't be reached:
+                              "--handled-exception",
+                              exception_text,                // ...
+                              "--exit", exit_code,           // ...
+                              "--stdout", "won't be printed" // ...
+                              )};
 
         {
           exec_path_args::state prev_state;
@@ -669,8 +670,7 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("basic functionality: interprocess synchronization") {
         auto const exit_code{"16"};
-        exec_path_args cmd{
-            some_cli_app_synced("--notify-and-wait", "--exit", exit_code)};
+        auto cmd{some_cli_app_synced("--notify-and-wait", "--exit", exit_code)};
 
         {
           exec_path_args::states state;
@@ -697,9 +697,9 @@ printf "Hello stderr!" 1>&2
       SUBCASE("uninitialized `ips` in parent process") {
         my_sem.reset(); // destroy it here, in the parent process
 
-        exec_path_args cmd{some_cli_app_synced("--notify-and-wait", // ...
-                                               "--exit", "0"        // ...
-                                               )};
+        auto cmd{some_cli_app_synced("--notify-and-wait", // ...
+                                     "--exit", "0"        // ...
+                                     )};
 
         {
           exec_path_args::state prev_state;
@@ -717,9 +717,9 @@ printf "Hello stderr!" 1>&2
 
       SUBCASE("uninitialized `ips` in child process") {
         // not calling the `some_cli_app_synced` helper here ...:
-        exec_path_args cmd{some_cli_app("--notify-and-wait", // ...
-                                        "--exit", "0"        // ...
-                                        )};
+        auto cmd{some_cli_app("--notify-and-wait", // ...
+                              "--exit", "0"        // ...
+                              )};
 
         {
           exec_path_args::states state;
@@ -747,10 +747,10 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("missed `ips` in child process") {
-        exec_path_args cmd{some_cli_app_synced("--sleep", "1000",   // ...
-                                               "--notify-and-wait", // ...
-                                               "--exit", "0"        // ...
-                                               )};
+        auto cmd{some_cli_app_synced("--sleep", "1000",   // ...
+                                     "--notify-and-wait", // ...
+                                     "--exit", "0"        // ...
+                                     )};
 
         {
           exec_path_args::states state;
@@ -787,9 +787,9 @@ printf "Hello stderr!" 1>&2
       }
 
       SUBCASE("echo 3 (synced)") {
-        exec_path_args cmd{some_cli_app_synced("--echo", "1",      // ...
-                                               "--notify-and-wait" // ...
-                                               )};
+        auto cmd{some_cli_app_synced("--echo", "1",      // ...
+                                     "--notify-and-wait" // ...
+                                     )};
 
         {
           exec_path_args::states state;
@@ -824,14 +824,14 @@ printf "Hello stderr!" 1>&2
         auto const to_stderr{"How is it going?"};
         auto const to_stdout{"Fine, thank You!"};
         auto const exit_code{"17"};
-        exec_path_args cmd{some_cli_app_synced("--stderr", to_stderr, // 1
-                                               "--stdout", to_stdout, // 2
-                                               "--sleep", "1",        // 3
-                                               "--notify-and-wait",   // ...
-                                               "--echo", "3",         // 4
-                                               "--notify-and-wait",   // ...
-                                               "--exit", exit_code    // 5
-                                               )};
+        auto cmd{some_cli_app_synced("--stderr", to_stderr, // 1
+                                     "--stdout", to_stdout, // 2
+                                     "--sleep", "1",        // 3
+                                     "--notify-and-wait",   // ...
+                                     "--echo", "3",         // 4
+                                     "--notify-and-wait",   // ...
+                                     "--exit", exit_code    // 5
+                                     )};
 
         {
           exec_path_args::states state;
@@ -880,15 +880,15 @@ printf "Hello stderr!" 1>&2
         auto const err1{"err 111"};
         auto const err2{"err 222"};
         auto const exit_code{"18"};
-        exec_path_args cmd{some_cli_app_synced("--stdout", out1,    // ...
-                                               "--notify-and-wait", // ...
-                                               "--stderr", err1,    // ...
-                                               "--notify-and-wait", // ...
-                                               "--stdout", out2,    // ...
-                                               "--notify-and-wait", // ...
-                                               "--stderr", err2,    // ...
-                                               "--exit", exit_code  // ...
-                                               )};
+        auto cmd{some_cli_app_synced("--stdout", out1,    // ...
+                                     "--notify-and-wait", // ...
+                                     "--stderr", err1,    // ...
+                                     "--notify-and-wait", // ...
+                                     "--stdout", out2,    // ...
+                                     "--notify-and-wait", // ...
+                                     "--stderr", err2,    // ...
+                                     "--exit", exit_code  // ...
+                                     )};
 
         {
           exec_path_args::states state;

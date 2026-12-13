@@ -39,12 +39,18 @@ struct exec_path_args {
 
   friend void swap(exec_path_args &lhs, exec_path_args &rhs) noexcept;
 
-  exec_path_args() = default;
+  exec_path_args() noexcept = default;
 
   explicit exec_path_args(std::string &&aPath,
-                          std::vector<std::string> &&aArgs) noexcept
-      : path{std::move(aPath)}, args{std::move(aArgs)}, current_state{
-                                                            state::ready} {}
+                          std::vector<std::string> &&aArgs) noexcept;
+
+  template <typename PathT, typename... ArgsT>
+  explicit exec_path_args(PathT &&aPath, ArgsT &&...aArgs) noexcept
+      : path{std::forward<PathT>(aPath)} {
+    args.reserve(sizeof...(ArgsT));
+    (args.emplace_back(std::forward<ArgsT>(aArgs)), ...);
+    current_state = state::ready;
+  }
 
   [[nodiscard]] bool manages_process() const {
     return handle != invalid_process_handle;
@@ -67,7 +73,10 @@ struct exec_path_args {
     return update_and_get_state(-1).previous;
   }
 
-  void finish() { [[maybe_unused]] auto const r{finish_and_get_prev_state()}; }
+  void finish() {
+    auto const r{finish_and_get_prev_state()};
+    static_cast<void>(r);
+  }
 
   [[nodiscard]] bool is_finished() const {
     return current_state == state::finished;
